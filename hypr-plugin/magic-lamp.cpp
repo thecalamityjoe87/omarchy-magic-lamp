@@ -116,7 +116,7 @@ namespace {
     CHyprSignalListener        s_stage;
     SP<CEventLoopTimer>        s_tick;
     SP<IPC::Socket1::SCommand> s_cmd;
-    int                        s_done = 0, s_skipped = 0;
+    int                        s_done = 0, s_skipped = 0, s_held = 0;
     bool                       s_glBroken = false;
     GLuint                     s_prog = 0, s_vao = 0, s_vbo = 0;
     float                      s_aniso = 0.F; // the GPU's most, 0 without the extension
@@ -704,8 +704,18 @@ void main() {
         const auto NOW = Time::steadyNow();
         for (const auto& f : s_flights) {
             const auto MON = f->monitor.lock();
-            if (!MON || MON != ev.monitor || finished(*f, NOW))
+            if (!MON || MON != ev.monitor)
                 continue;
+            // A window coming back is shown on the next tick, not this frame:
+            // until then its picture stays in place, or a frame would go out
+            // with neither (a blink as big as the window).
+            if (finished(*f, NOW)) {
+                if (f->inward)
+                    continue;
+                s_held++;
+                IHyprRenderer::addPassElement(ev.context->get(), makeUnique<CFunnelElement>(f, 0.F, targetNow(*f, NOW)));
+                continue;
+            }
             IHyprRenderer::addPassElement(ev.context->get(), makeUnique<CFunnelElement>(f, progress(*f, NOW), targetNow(*f, NOW)));
         }
     }
@@ -856,8 +866,8 @@ void main() {
             }
             return IPC::Socket1::SResponse(std::string("ok"));
         }
-        return IPC::Socket1::SResponse(std::format("enabled={} restore={} duration={} flying={} done={} skipped={} gl={} aniso={}\n", s_cfg.enabled ? 1 : 0,
-                                                    s_cfg.restore ? 1 : 0, s_cfg.duration, s_flights.size(), s_done, s_skipped, s_glBroken ? "broken" : "ok", s_aniso) +
+        return IPC::Socket1::SResponse(std::format("enabled={} restore={} duration={} flying={} done={} skipped={} held={} gl={} aniso={}\n", s_cfg.enabled ? 1 : 0,
+                                                    s_cfg.restore ? 1 : 0, s_cfg.duration, s_flights.size(), s_done, s_skipped, s_held, s_glBroken ? "broken" : "ok", s_aniso) +
                                         [] {
                                             std::string out;
                                             for (const auto& [mon, spots] : s_spots) {
@@ -901,7 +911,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     s_stage = Event::bus()->m_events.render.stage.listen([](const Event::SRenderStageEvent& ev) { onStage(ev); });
     s_cmd   = HyprlandAPI::registerHyprCtlCommand(handle, IPC::Socket1::SCommand{.name = "magiclamp", .match = IPC::Socket1::COMMAND_MATCH_PREFIX, .handler = command});
 
-    return {"magic-lamp", "Windows pour into the dock when minimized, and back out", "thecalamityjoe87", "0.1.0+" MAGIC_LAMP_BUILD};
+    return {"magic-lamp", "Windows pour into the dock when minimized, and back out", "thecalamityjoe87", "0.1.1+" MAGIC_LAMP_BUILD};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {

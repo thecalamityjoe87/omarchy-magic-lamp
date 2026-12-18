@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "thecalamityjoe87.magic-lamp",
   "name": "Magic Lamp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "thecalamityjoe87",
   "license": "MIT",
   "description": "Windows pour down into the dock when minimized, and back out when restored. Drawn by Hyprland, so it works however the window was minimized, with any dock.",
