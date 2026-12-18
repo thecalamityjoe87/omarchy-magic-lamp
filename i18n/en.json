@@ -1,0 +1,7 @@
+{
+  "title": "Magic Lamp",
+  "error.tools": "Build tools are missing. Install base-devel, then restart the shell.",
+  "error.restart": "Hyprland was updated. Log out and back in to get Magic Lamp again.",
+  "error.build": "Could not be built for this version of Hyprland.",
+  "error.load": "Could not be loaded into Hyprland."
+}
